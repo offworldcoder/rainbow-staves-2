@@ -1,46 +1,38 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rainbow Staves</title>
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <header>
-      <img
-        class="title-image"
-        src="images/title.png"
-        alt="Rainbow Staves"
-        width="1350"
-        height="650"
-      />
-      <p>
-        Load sheet music (PDF, JPG, or PNG) to colour staff lines for easier
-        reading.
-      </p>
-    </header>
 
-    <main>
-      <div class="toolbar">
-        <label class="button primary" for="file-input">Load sheet music</label>
-        <input
-          id="file-input"
-          type="file"
-          accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf"
-          hidden
-        />
-        <button type="button" id="download-btn" disabled>Download image</button>
-      </div>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rainbow Staves</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
 
-      <p id="status" class="status" aria-live="polite"></p>
+<body>
+  <header>
+    <img class="title-image" src="images/title.png" alt="Rainbow Staves" width="1350" height="650" />
+    <p>
+      Load sheet music (PDF, JPG, or PNG) to colour staff lines for easier
+      reading.
+    </p>
+  </header>
 
-      <div id="viewport" class="viewport hidden">
-        <canvas id="canvas"></canvas>
-      </div>
-    </main>
+  <main>
+    <div class="toolbar">
+      <label class="button primary" for="file-input">Load sheet music</label>
+      <input id="file-input" type="file" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf" hidden />
+      <button type="button" id="download-btn" disabled>Download image</button>
+    </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.8.69/pdf.min.mjs" type="module"></script>
-    <script src="app.js" type="module"></script>
-  </body>
+    <p id="status" class="status" aria-live="polite"></p>
+
+    <div id="viewport" class="viewport hidden">
+      <canvas id="canvas"></canvas>
+    </div>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.8.69/pdf.min.mjs" type="module"></script>
+  <script src="app.js" type="module"></script>
+</body>
+
 </html>
