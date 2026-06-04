@@ -20,10 +20,22 @@ const fileInput = document.getElementById("file-input");
 const downloadBtn = document.getElementById("download-btn");
 const statusEl = document.getElementById("status");
 const viewport = document.getElementById("viewport");
-const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d", { willReadFrequently: true });
+const canvasOriginal = document.getElementById("canvas-original");
+const canvasProcessed = document.getElementById("canvas-processed");
+const ctxOriginal = canvasOriginal.getContext("2d");
+const ctxProcessed = canvasProcessed.getContext("2d", {
+  willReadFrequently: true,
+});
+const loupe = document.getElementById("loupe");
+const loupeCanvas = document.getElementById("loupe-canvas");
+const loupeCtx = loupeCanvas.getContext("2d");
+
+const LOUPE_SIZE = 100;
 
 let outputName = "rainbow-staves.png";
+let loupeActive = false;
+
+setupLoupe();
 
 fileInput.addEventListener("change", async () => {
   const file = fileInput.files?.[0];
@@ -48,7 +60,7 @@ fileInput.addEventListener("change", async () => {
 });
 
 downloadBtn.addEventListener("click", () => {
-  canvas.toBlob((blob) => {
+  canvasProcessed.toBlob((blob) => {
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -91,20 +103,89 @@ async function renderPdfFirstPage(file) {
 function processImage(bitmap) {
   const maxWidth = 1400;
   const scale = Math.min(1, maxWidth / bitmap.width);
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const width = Math.round(bitmap.width * scale);
+  const height = Math.round(bitmap.height * scale);
+
+  for (const canvas of [canvasOriginal, canvasProcessed]) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+
+  for (const ctx of [ctxOriginal, ctxProcessed]) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(bitmap, 0, 0, width, height);
+  }
   bitmap.close?.();
 
-  const { width, height } = canvas;
-  const imageData = ctx.getImageData(0, 0, width, height);
+  const imageData = ctxProcessed.getImageData(0, 0, width, height);
   const metrics = buildLineMetrics(imageData, width, height);
   const lineYs = detectStaffLineRows(metrics, width, height);
   const assignments = assignColoursToLines(lineYs, height);
   recolorStaffLines(imageData, width, height, metrics, assignments);
-  ctx.putImageData(imageData, 0, 0);
+  ctxProcessed.putImageData(imageData, 0, 0);
+}
+
+function setupLoupe() {
+  canvasProcessed.addEventListener("mousedown", (event) => {
+    if (event.button !== 0 || !canvasProcessed.width) return;
+    loupeActive = true;
+    updateLoupe(event.clientX, event.clientY);
+  });
+
+  canvasProcessed.addEventListener("mousemove", (event) => {
+    if (!loupeActive || (event.buttons & 1) === 0) return;
+    updateLoupe(event.clientX, event.clientY);
+  });
+
+  const hideLoupe = () => {
+    loupeActive = false;
+    loupe.hidden = true;
+  };
+
+  canvasProcessed.addEventListener("mouseup", hideLoupe);
+  canvasProcessed.addEventListener("mouseleave", hideLoupe);
+  window.addEventListener("mouseup", hideLoupe);
+}
+
+function getCanvasPoint(canvas, clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return {
+    x: (clientX - rect.left) * scaleX,
+    y: (clientY - rect.top) * scaleY,
+  };
+}
+
+function updateLoupe(clientX, clientY) {
+  const { x, y } = getCanvasPoint(canvasProcessed, clientX, clientY);
+  const half = LOUPE_SIZE / 2;
+  const sx = Math.max(
+    0,
+    Math.min(canvasOriginal.width - LOUPE_SIZE, x - half)
+  );
+  const sy = Math.max(
+    0,
+    Math.min(canvasOriginal.height - LOUPE_SIZE, y - half)
+  );
+
+  loupeCtx.clearRect(0, 0, LOUPE_SIZE, LOUPE_SIZE);
+  loupeCtx.drawImage(
+    canvasOriginal,
+    sx,
+    sy,
+    LOUPE_SIZE,
+    LOUPE_SIZE,
+    0,
+    0,
+    LOUPE_SIZE,
+    LOUPE_SIZE
+  );
+
+  loupe.style.left = `${clientX - half}px`;
+  loupe.style.top = `${clientY - half}px`;
+  loupe.hidden = false;
 }
 
 function buildLineMetrics(imageData, width, height) {

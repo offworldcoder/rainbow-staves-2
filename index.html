@@ -26,10 +26,19 @@
 
     <p id="status" class="status" aria-live="polite"></p>
 
-    <div id="viewport" class="viewport hidden">
-      <canvas id="canvas"></canvas>
+    <canvas id="canvas-original" hidden></canvas>
+
+    <div id="viewport" class="result hidden">
+      <figure class="result-panel">
+        <figcaption>Processed</figcaption>
+        <canvas id="canvas-processed"></canvas>
+      </figure>
     </div>
   </main>
+
+  <div id="loupe" class="loupe" hidden>
+    <canvas id="loupe-canvas" width="100" height="100"></canvas>
+  </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.8.69/pdf.min.mjs" type="module"></script>
   <script src="app.js" type="module"></script>
