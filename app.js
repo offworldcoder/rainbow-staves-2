@@ -33,7 +33,6 @@ const loupeCtx = loupeCanvas.getContext("2d");
 const LOUPE_SIZE = 100;
 
 let outputName = "rainbow-staves.png";
-let loupeActive = false;
 
 setupLoupe();
 
@@ -127,25 +126,21 @@ function processImage(bitmap) {
 }
 
 function setupLoupe() {
-  canvasProcessed.addEventListener("mousedown", (event) => {
-    if (event.button !== 0 || !canvasProcessed.width) return;
-    loupeActive = true;
-    updateLoupe(event.clientX, event.clientY);
-  });
-
-  canvasProcessed.addEventListener("mousemove", (event) => {
-    if (!loupeActive || (event.buttons & 1) === 0) return;
-    updateLoupe(event.clientX, event.clientY);
-  });
-
-  const hideLoupe = () => {
-    loupeActive = false;
-    loupe.hidden = true;
+  const showLoupe = (event) => {
+    if (!canvasProcessed.width) return;
+    const showOriginal = (event.buttons & 1) !== 0;
+    updateLoupe(event.clientX, event.clientY, showOriginal);
   };
 
-  canvasProcessed.addEventListener("mouseup", hideLoupe);
-  canvasProcessed.addEventListener("mouseleave", hideLoupe);
-  window.addEventListener("mouseup", hideLoupe);
+  canvasProcessed.addEventListener("mousemove", showLoupe);
+  canvasProcessed.addEventListener("mousedown", (event) => {
+    if (event.button !== 0) return;
+    showLoupe(event);
+  });
+
+  canvasProcessed.addEventListener("mouseleave", () => {
+    loupe.hidden = true;
+  });
 }
 
 function getCanvasPoint(canvas, clientX, clientY) {
@@ -158,21 +153,16 @@ function getCanvasPoint(canvas, clientX, clientY) {
   };
 }
 
-function updateLoupe(clientX, clientY) {
+function updateLoupe(clientX, clientY, showOriginal) {
+  const source = showOriginal ? canvasOriginal : canvasProcessed;
   const { x, y } = getCanvasPoint(canvasProcessed, clientX, clientY);
   const half = LOUPE_SIZE / 2;
-  const sx = Math.max(
-    0,
-    Math.min(canvasOriginal.width - LOUPE_SIZE, x - half)
-  );
-  const sy = Math.max(
-    0,
-    Math.min(canvasOriginal.height - LOUPE_SIZE, y - half)
-  );
+  const sx = Math.max(0, Math.min(source.width - LOUPE_SIZE, x - half));
+  const sy = Math.max(0, Math.min(source.height - LOUPE_SIZE, y - half));
 
   loupeCtx.clearRect(0, 0, LOUPE_SIZE, LOUPE_SIZE);
   loupeCtx.drawImage(
-    canvasOriginal,
+    source,
     sx,
     sy,
     LOUPE_SIZE,
