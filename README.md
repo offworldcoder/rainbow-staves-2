@@ -1,3 +1,5 @@
+![image](./images/title.png)
+
 # Getting Started with Rainbow-Staves
 
 ## Overview
@@ -13,7 +15,8 @@ Here we show the original sheet music image at the top. Below that is the same i
 Example created using googles https://flat.io/
 
 
-Original image:
-(Image)![image](./images/original-example.jpg)
+Original loaded image:
+![image](./images/original-example.jpg)
+
 Processed image:
-(Image)![image](./images/processed-example.png)
+![image](./images/processed-example.png)
