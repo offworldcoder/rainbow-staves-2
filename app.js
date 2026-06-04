@@ -100,35 +100,94 @@ function processImage(bitmap) {
 
   const { width, height } = canvas;
   const imageData = ctx.getImageData(0, 0, width, height);
-  const lineYs = detectStaffLineRows(imageData, width, height);
-  const assignments = assignColoursToLines(lineYs);
-  recolorStaffLines(imageData, width, height, assignments);
+  const metrics = buildLineMetrics(imageData, width, height);
+  const lineYs = detectStaffLineRows(metrics, width, height);
+  const assignments = assignColoursToLines(lineYs, height);
+  recolorStaffLines(imageData, width, height, metrics, assignments);
   ctx.putImageData(imageData, 0, 0);
 }
 
-function detectStaffLineRows(imageData, width, height) {
+function buildLineMetrics(imageData, width, height) {
   const { data } = imageData;
-  const strength = new Float32Array(height);
+  const size = width * height;
+  const dark = new Uint8Array(size);
+  const hRun = new Uint16Array(size);
+
+  for (let i = 0; i < size; i++) {
+    dark[i] = isDarkPixel(data, i * 4) ? 1 : 0;
+  }
 
   for (let y = 0; y < height; y++) {
-    let blackCount = 0;
-    let longestRun = 0;
-    let run = 0;
-
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
-      if (isDarkPixel(data, i)) {
-        blackCount++;
-        run++;
-        longestRun = Math.max(longestRun, run);
-      } else {
-        run = 0;
+    let x = 0;
+    const row = y * width;
+    while (x < width) {
+      if (!dark[row + x]) {
+        x++;
+        continue;
       }
+      const start = x;
+      while (x < width && dark[row + x]) x++;
+      const len = x - start;
+      for (let px = start; px < x; px++) hRun[row + px] = len;
     }
+  }
 
-    const coverage = blackCount / width;
-    if (coverage >= 0.5 && longestRun >= width * 0.2) {
-      strength[y] = coverage;
+  return {
+    dark,
+    hRun,
+    width,
+    height,
+    minSegment: Math.max(12, Math.floor(width * 0.025)),
+    paintSegment: Math.max(8, Math.floor(width * 0.012)),
+    maxVertical: 4,
+    localRadius: 2,
+  };
+}
+
+function localVerticalSpan(metrics, x, y) {
+  const { dark, width, localRadius } = metrics;
+  const idx = y * width + x;
+  if (!dark[idx]) return 0;
+
+  let span = 1;
+  for (let dy = 1; dy <= localRadius; dy++) {
+    if (y - dy >= 0 && dark[(y - dy) * width + x]) span++;
+    else break;
+  }
+  for (let dy = 1; dy <= localRadius; dy++) {
+    if (y + dy < metrics.height && dark[(y + dy) * width + x]) span++;
+    else break;
+  }
+  return span;
+}
+
+function isStaffLinePixel(metrics, x, y, forPaint = false) {
+  const { dark, hRun, width, minSegment, paintSegment, maxVertical } = metrics;
+  const idx = y * width + x;
+  const minRun = forPaint ? paintSegment : minSegment;
+  return (
+    dark[idx] &&
+    hRun[idx] >= minRun &&
+    localVerticalSpan(metrics, x, y) <= maxVertical
+  );
+}
+
+function staffPixelCountOnRow(metrics, width, y, forPaint = false) {
+  let count = 0;
+  for (let x = 0; x < width; x++) {
+    if (isStaffLinePixel(metrics, x, y, forPaint)) count++;
+  }
+  return count;
+}
+
+function detectStaffLineRows(metrics, width, height) {
+  const strength = new Float32Array(height);
+  const minCoverage = width * 0.1;
+
+  for (let y = 0; y < height; y++) {
+    const coverage = staffPixelCountOnRow(metrics, width, y);
+    if (coverage >= minCoverage) {
+      strength[y] = coverage / width;
     }
   }
 
@@ -156,74 +215,123 @@ function detectStaffLineRows(imageData, width, height) {
   return merged.map((p) => p.y);
 }
 
-function assignColoursToLines(lineYs) {
+function median(values) {
+  if (!values.length) return 8;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+function estimateLineSpacing(lineYs) {
+  const gaps = lineYs
+    .slice(1)
+    .map((y, i) => y - lineYs[i])
+    .filter((g) => g > 0 && g < 24);
+  return Math.max(5, Math.round(median(gaps)));
+}
+
+function fillFiveStaffLines(peaks, lineSpacing) {
+  if (!peaks.length) return [];
+  if (peaks.length >= 5) return peaks.slice(0, 5);
+
+  const sorted = [...peaks].sort((a, b) => a - b);
+  if (sorted.length >= 2) {
+    const span = sorted[sorted.length - 1] - sorted[0];
+    const spacing = Math.max(lineSpacing, Math.round(span / 4));
+    const start = sorted[0];
+    return Array.from({ length: 5 }, (_, i) => start + i * spacing);
+  }
+
+  const centre = sorted[0];
+  return Array.from({ length: 5 }, (_, i) => centre + (i - 2) * lineSpacing);
+}
+
+function assignColoursToLines(lineYs, height) {
   if (!lineYs.length) return [];
 
-  const gaps = lineYs.slice(1).map((y, idx) => y - lineYs[idx]);
-  const sortedGaps = [...gaps].sort((a, b) => a - b);
-  const medianGap = sortedGaps[Math.floor(sortedGaps.length / 2)] || 10;
-  const withinStaffGap = Math.max(12, medianGap * 1.8);
-  const systemGap = Math.max(28, medianGap * 3.5);
+  const lineSpacing = estimateLineSpacing(lineYs);
+  const breakStaff = lineSpacing * 2.6;
+  const breakSystem = Math.max(95, lineSpacing * 13);
+
+  const systems = [];
+  let system = [lineYs[0]];
+
+  for (let i = 1; i < lineYs.length; i++) {
+    const gap = lineYs[i] - lineYs[i - 1];
+    if (gap >= breakSystem) {
+      systems.push(system);
+      system = [lineYs[i]];
+    } else {
+      system.push(lineYs[i]);
+    }
+  }
+  systems.push(system);
 
   const assignments = [];
-  let index = 0;
-  let clef = 0;
 
-  while (index < lineYs.length) {
-    const staffLines = [lineYs[index]];
-    index++;
+  for (const peaks of systems) {
+    const staves = [];
+    let staff = [peaks[0]];
 
-    while (index < lineYs.length && staffLines.length < 5) {
-      const gap = lineYs[index] - staffLines[staffLines.length - 1];
-      if (gap > withinStaffGap) break;
-      staffLines.push(lineYs[index]);
-      index++;
+    for (let i = 1; i < peaks.length; i++) {
+      const gap = peaks[i] - peaks[i - 1];
+      if (gap > breakStaff) {
+        staves.push(staff);
+        staff = [peaks[i]];
+      } else {
+        staff.push(peaks[i]);
+      }
     }
+    if (staff.length) staves.push(staff);
 
-    const base = (clef % 2) * 5;
-    staffLines.slice(0, 5).forEach((y, lineIndex) => {
-      assignments.push({ y, colour: colours[base + lineIndex] });
+    staves.forEach((rawLines, staffIndex) => {
+      const lines = fillFiveStaffLines(rawLines, lineSpacing);
+      const base = (staffIndex % 2) * 5;
+      lines.forEach((y, lineIndex) => {
+        const clamped = Math.max(0, Math.min(height - 1, Math.round(y)));
+        assignments.push({
+          y: clamped,
+          colour: colours[base + lineIndex],
+        });
+      });
     });
-
-    clef++;
-
-    if (index < lineYs.length) {
-      const gap = lineYs[index] - staffLines[staffLines.length - 1];
-      if (gap >= systemGap) clef = 0;
-    }
   }
 
   return assignments;
 }
 
-function recolorStaffLines(imageData, width, height, assignments) {
+function resolveStaffRowY(metrics, width, height, targetY) {
+  let bestY = targetY;
+  let bestScore = -1;
+
+  for (let y = targetY - 2; y <= targetY + 2; y++) {
+    if (y < 0 || y >= height) continue;
+    const score = staffPixelCountOnRow(metrics, width, y, true);
+    if (score > bestScore) {
+      bestScore = score;
+      bestY = y;
+    }
+  }
+
+  return bestY;
+}
+
+function recolorStaffLines(imageData, width, height, metrics, assignments) {
   const { data } = imageData;
-  const minRun = Math.floor(width * 0.18);
 
   for (const { y, colour } of assignments) {
+    const row = resolveStaffRowY(metrics, width, height, y);
+
     for (let dy = -1; dy <= 1; dy++) {
-      const row = y + dy;
-      if (row < 0 || row >= height) continue;
+      const paintY = row + dy;
+      if (paintY < 0 || paintY >= height) continue;
 
-      let runStart = -1;
-      for (let x = 0; x <= width; x++) {
-        const dark =
-          x < width && isDarkPixel(data, (row * width + x) * 4);
-
-        if (dark && runStart < 0) runStart = x;
-        if ((!dark || x === width) && runStart >= 0) {
-          const runLen = x - runStart;
-          if (runLen >= minRun) {
-            for (let px = runStart; px < x; px++) {
-              const i = (row * width + px) * 4;
-              data[i] = colour[0];
-              data[i + 1] = colour[1];
-              data[i + 2] = colour[2];
-              data[i + 3] = 255;
-            }
-          }
-          runStart = -1;
-        }
+      for (let x = 0; x < width; x++) {
+        if (!isStaffLinePixel(metrics, x, paintY, true)) continue;
+        const i = (paintY * width + x) * 4;
+        data[i] = colour[0];
+        data[i + 1] = colour[1];
+        data[i + 2] = colour[2];
+        data[i + 3] = 255;
       }
     }
   }
