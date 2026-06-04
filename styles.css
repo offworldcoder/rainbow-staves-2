@@ -120,18 +120,40 @@ button:disabled {
 .loupe {
   position: fixed;
   z-index: 1000;
-  width: 100px;
-  height: 100px;
+  width: 150px;
+  height: 150px;
   pointer-events: none;
-  border: 2px solid #2d5be3;
-  border-radius: 4px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
-  background: #fff;
-  overflow: hidden;
 }
 
-.loupe canvas {
+.loupe-lens {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #b8c2ce;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 6px 20px rgb(0 0 0 / 28%),
+    inset 0 0 16px rgb(255 255 255 / 35%);
+  background: #fff;
+}
+
+.loupe-lens canvas {
   display: block;
-  width: 100px;
-  height: 100px;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+}
+
+.loupe::after {
+  content: "";
+  position: absolute;
+  left: 108px;
+  top: 117px;
+  width: 12px;
+  height: 44px;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(95deg, #9aa5b3, #6d7785);
+  box-shadow: 2px 3px 6px rgb(0 0 0 / 25%);
+  transform: rotate(-38deg);
 }

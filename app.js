@@ -30,7 +30,9 @@ const loupe = document.getElementById("loupe");
 const loupeCanvas = document.getElementById("loupe-canvas");
 const loupeCtx = loupeCanvas.getContext("2d");
 
-const LOUPE_SIZE = 100;
+const LOUPE_SIZE = 150;
+const LOUPE_ZOOM = 2;
+const LOUPE_SAMPLE = LOUPE_SIZE / LOUPE_ZOOM;
 
 let outputName = "rainbow-staves.png";
 
@@ -157,16 +159,18 @@ function updateLoupe(clientX, clientY, showOriginal) {
   const source = showOriginal ? canvasOriginal : canvasProcessed;
   const { x, y } = getCanvasPoint(canvasProcessed, clientX, clientY);
   const half = LOUPE_SIZE / 2;
-  const sx = Math.max(0, Math.min(source.width - LOUPE_SIZE, x - half));
-  const sy = Math.max(0, Math.min(source.height - LOUPE_SIZE, y - half));
+  const halfSample = LOUPE_SAMPLE / 2;
+  const sx = Math.max(0, Math.min(source.width - LOUPE_SAMPLE, x - halfSample));
+  const sy = Math.max(0, Math.min(source.height - LOUPE_SAMPLE, y - halfSample));
 
   loupeCtx.clearRect(0, 0, LOUPE_SIZE, LOUPE_SIZE);
+  loupeCtx.imageSmoothingEnabled = false;
   loupeCtx.drawImage(
     source,
     sx,
     sy,
-    LOUPE_SIZE,
-    LOUPE_SIZE,
+    LOUPE_SAMPLE,
+    LOUPE_SAMPLE,
     0,
     0,
     LOUPE_SIZE,
