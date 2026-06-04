@@ -1,32 +1,19 @@
-We are creating a single web page to make this application easy to use from the internet and will require no installation.
+# Getting Started with Rainbow-Staves
 
-Using a 'load sheet music' button on the screen we will load the specificed image (in pdf, jpg, png format). the image will be of sheet music. The sheet music is made up of staves. These are horizontal lines. Ther are five staves to indicate the treble notes and five horizontal lines to indicate the bass notes.
+## Overview
+We are adding coloured stave lines to an existing sheet music image. This makes the sheet music more readable to people with dyslexia. (Alissa to expand on this description about what this webpage is doing to the sheet music and why)
 
-All of the sheet music is black on a white background. We need to make the horizontal stave lines coloured based on the list below. This will help people with dyslexia read the sheet music
+Rainbow Staves is currently available for use at it's current temporary location - https://offworldcoder.github.io/rainbow-staves-2
 
-   const colours = [
-      // Treble stave line colours
-      [245, 80, 87, 255],
-      [237, 177, 231, 255],
-      [67, 74, 220, 255],
-      [165, 216, 180, 255],
-      [223, 230, 100, 255],
-      // Bass stave line colours
-      [252, 172, 60, 255],
-      [245, 80, 87, 255],
-      [213, 95, 204, 255],
-      [67, 74, 220, 255],
-      [165, 216, 180, 255],
-    ];
+## How it works
+All processing is done in the browser. No files are uploaded to any servers. We use the opencv.js library to find the stave positions in the sheet music image. At this point we could draw coloured lines over the staves but this will also draw the line ontop of the notes which makes the music less readable. To improve readability we find the quarter notes and try to draw the coloured stave lines around them.
 
-## Run locally
+Here we show the original sheet music image at the top. Below that is the same image after we add our coloured stave lines.
 
-No build step. From this folder:
+Example created using googles https://flat.io/
 
-```bash
-python3 -m http.server 8765
-```
 
-Open [http://localhost:8765](http://localhost:8765), click **Load sheet music**, choose a PDF/JPG/PNG, then **Download image** if you want to save the result.
-
-Works best with black notation on a white background and standard grand-staff layout (five treble lines, then five bass lines per system).
+Original image:
+(Image)![image](./images/original-example.jpg)
+Processed image:
+(Image)![image](./images/processed-example.png)
